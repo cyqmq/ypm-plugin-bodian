@@ -172,6 +172,22 @@ test("unsigned-out reads are safe", async () => {
   assert.deepEqual(await plugin.isLiked({ ids: ["1", "2"] }), { "1": false, "2": false });
 });
 
+test("savedAlbums answers a bare list, the shape the app's library casts to", async () => {
+  // The app reads a streaming source's savedAlbums as a plain array (`v as List?`
+  // in state.dart); returning {albums, more} fails the cast and the tab errors.
+  store.set("session", { uid: "1", token: "test" });
+  try {
+    const out = await plugin.savedAlbums({ offset: 0 });
+    assert.ok(Array.isArray(out), "savedAlbums returns an array");
+    for (const a of out) {
+      assert.ok(a.id && a.name, "each saved album has id/name");
+      assert.ok(a.artists === undefined || Array.isArray(a.artists), "album.artists is an array");
+    }
+  } finally {
+    store.delete("session");
+  }
+});
+
 test("testConnection", async () => {
   const out = await plugin.testConnection();
   assert.ok(out === "" || typeof out === "object");
