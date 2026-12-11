@@ -1433,6 +1433,22 @@ export async function playlist({ id }) {
   return pl;
 }
 
+// The app keeps a copy of what the plugin returns (a playlist's detail for ten
+// minutes, an album for a day, an artist for an hour). A write that changes one
+// drops its copy so the next open reads it again instead of showing the older
+// one. Best effort: a path the host rejects, or a host without it, must not stop
+// the write itself.
+function invalidateCache(...paths) {
+  try {
+    const cache = host.cache;
+    if (!cache || typeof cache.invalidate !== "function") return;
+    const clean = paths.filter((path) => typeof path === "string" && path.length > 0);
+    if (clean.length) cache.invalidate(clean);
+  } catch (error) {
+    // The write already happened; a stale page will refresh on its own.
+  }
+}
+
 export async function createPlaylist({ name }) {
   const title = String(name || "").trim();
   if (!title) throw new Error(t("A playlist needs a name"));
@@ -1442,6 +1458,7 @@ export async function createPlaylist({ name }) {
   if (!raw) throw new Error(t("Bodian Music did not return the new playlist’s ID"));
   const id = plID(SOURCE_OWN, raw);
   ownPlaylistIDs.add(id);
+  invalidateCache("profile");
   return { id, name: title, mine: true, trackCount: 0, tracks: [] };
 }
 
@@ -1455,6 +1472,7 @@ export async function renamePlaylist({ id, name }) {
     method: "PUT",
     body: { id: Number(raw), name: title, description: info.description || "", pic: info.pic || "", categoryList: [] },
   });
+  invalidateCache("playlist/" + id);
 }
 
 export async function deletePlaylist({ id }) {
@@ -1462,6 +1480,7 @@ export async function deletePlaylist({ id }) {
   const { raw } = parsePlaylistID(id);
   await request("service/playlist", { method: "DELETE", body: { playlistIds: [Number(raw)] } });
   ownPlaylistIDs.delete(plID(SOURCE_OWN, raw));
+  invalidateCache("profile");
 }
 
 async function editSongs(path, id, trackIds) {
@@ -1470,6 +1489,7 @@ async function editSongs(path, id, trackIds) {
   const songs = (trackIds || []).map(digits).map(Number);
   if (!songs.length) return;
   await post(path, { playListId: Number(raw), musicIdList: songs });
+  invalidateCache("playlist/" + id);
 }
 
 export function addToPlaylist({ id, trackIds }) {
@@ -1501,14 +1521,17 @@ export async function savePlaylist({ id, on }) {
   const saved = plID(SOURCE_OTHERS, raw);
   if (on) savedPlaylistIDs.add(saved);
   else savedPlaylistIDs.delete(saved);
+  invalidateCache("playlist/" + key, "profile");
 }
 
 export async function saveAlbum({ id, on }) {
   await collect(SOURCE_ALBUM, parsePrefixed(id, "al"), on);
+  invalidateCache("album/" + String(id));
 }
 
 export async function followArtist({ id, on }) {
   await collect(SOURCE_ARTIST, parsePrefixed(id, "ar"), on);
+  invalidateCache("artist/" + String(id));
 }
 
 export async function savedAlbums({ offset = 0 } = {}) {
