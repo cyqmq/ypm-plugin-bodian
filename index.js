@@ -1545,7 +1545,10 @@ export async function savedAlbums({ offset = 0 } = {}) {
     throw fail("unsupported", t("Bodian Music can’t list saved albums"));
   }
   const list = data.playLists || data.albumList || data.list || [];
-  return { albums: list.map(toAlbum), more: list.length >= PAGE };
+  // The app's library reads savedAlbums as a bare list (it pages until a page
+  // comes back empty), not as {albums, more}; that Map form is only for a
+  // source that also exports `library`.
+  return list.map(toAlbum);
 }
 
 async function likedPlaylistID(uid, until) {

@@ -1,7 +1,7 @@
 {
   "id": "cyqmq.bodian",
   "name": "波点音乐",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "把波点音乐接进 YesPlayMusic：搜索、首页推荐、排行榜、歌单广场、话题、音乐日历、我的歌单/收藏、我喜欢的音乐、评论、歌词，以及按音质取流播放。扫码登录。",
   "author": "cyqmq",
   "repository": "https://github.com/cyqmq/ypm-plugin-bodian",
